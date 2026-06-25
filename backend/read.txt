@@ -1,0 +1,88 @@
+
+//mvn clean compile	Clean old files and compile your code
+//mvn exec:java	Run your application
+//mvn clean compile exec:java
+
+Last comments from AI on my code 
+It means changing the flow so the HTTP request is not held open while Gemini works.
+
+Right now, ItemsRoute does this:
+
+receive request
+call Gemini
+wait
+send response
+That is blocking. The handler thread sits there doing nothing useful until Gemini returns.
+
+What non-blocking means here
+
+The server accepts the request quickly.
+It puts the Gemini work somewhere else.
+It returns immediately, usually with a job id or 202 Accepted.
+The client checks later for the result, or gets notified when it is ready.
+How to do it
+For your current setup, the usual pattern is:
+
+Receive the request.
+Validate it.
+Create a job id.
+Put the AI work on a background queue or executor.
+Return 202 Accepted with the job id.
+Store the result somewhere when Gemini finishes.
+Add a second endpoint like GET /status/{jobId} or GET /result/{jobId} so the frontend can fetch the recipes later.
+So instead of one request waiting for the answer, you split it into two steps:
+
+POST /getItems starts the work
+GET /result/{jobId} gets the result
+Important detail
+Using CompletableFuture or another thread only makes the work happen on another thread. It does not automatically make the HTTP request non-blocking unless you also return before waiting for the result.
+
+For your current codebase
+Because you are using com.sun.net.httpserver.HttpServer, the simplest real improvement is not full non-blocking I/O. It is:
+
+keep the request handler simple
+move Gemini work to a background queue
+return 202
+let the frontend poll for completion
+That is the practical version.
+
+If you want, I can show you the exact architecture for this project with:
+
+POST /getItems
+GET /result/{id}
+in-memory job map
+and explain each part in your code style.
+
+
+For a course project: you're close. You have the core logic, validation, error handling, and bounded concurrency. That is solid.
+
+For a real portfolio or production use: a few more things
+
+Logging instead of System.out.println
+
+Use a real logger (e.g., SLF4J with Logback)
+Remove the debug prints in ItemsRoute.java
+Log errors, not just print them
+Better naming
+
+recipesRes should be RecipeResponse (Java convention: PascalCase)
+ItemsRoute is fine, but consider RecipeHandler to be more descriptive
+variable names like obj and bytesRes are cryptic; use requestInputStream and responseBytes
+Error response shape
+
+Currently when things fail (400, 500, 504), you sometimes return JSON, sometimes not. Make it consistent.
+All error responses should use the same format.
+Configuration
+
+Hardcoded values like port 3000, pool size 4, timeout 20 should be configurable.
+Move to environment variables or a config file.
+Documentation
+
+Add Javadoc to public classes and methods so someone knows what each does.
+Test for error cases
+
+You test 200 and 405, but not 400 (invalid payload) or 504 (timeout).
+The non-blocking pattern is more of an optimization for scale, not required for presentation.
+
+My recommendation: if this is for a course, you're done. If it is for a portfolio or job interview, I would do the logging + naming cleanup + consistent error responses. That takes ~1 hour and makes a big difference in perception.
+

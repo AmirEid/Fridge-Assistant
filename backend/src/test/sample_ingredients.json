@@ -1,0 +1,6 @@
+{
+  "items": ["milk", "eggs", "butter"],
+  "mealType": "breakfast",
+  "prepTime": 30,
+  "servings": 2
+}

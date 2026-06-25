@@ -1,0 +1,14 @@
+# Maven build output
+target/
+
+# Environment variables
+.env
+.env*.local
+
+# macOS
+.DS_Store
+
+# IDE
+.vscode/
+.idea/
+*.iml
